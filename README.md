@@ -1,6 +1,10 @@
 # Shadow Puppets
 
-Your hand on the webcam becomes a shadow puppet on a candle-lit paper screen. See [PLAN.md](PLAN.md).
+Your hand on the webcam becomes a shadow puppet on a candle-lit paper screen.
+
+**Try it: https://shadow-puppets-peach.vercel.app**
+
+See [PLAN.md](PLAN.md) for how it was designed.
 
 ## Run
 
