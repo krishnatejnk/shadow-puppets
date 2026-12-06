@@ -4,6 +4,8 @@ import { POSE_LABELS } from './debug/poses';
 import { PoseRecorder } from './debug/recorder';
 import { Rate } from './debug/stats';
 import { Scene } from './render/scene';
+import { Recognizer, type Recognition } from './shapes/recognizer';
+import { SHAPES } from './shapes/registry';
 import { toHandFrame, type HandFrame, type RawHand } from './tracking/handFrame';
 import { createHandTracker } from './tracking/landmarker';
 import { HandSmoother } from './tracking/smoother';
@@ -34,6 +36,8 @@ let failure = '';
 
 const recorder = new PoseRecorder();
 const smoother = new HandSmoother();
+const recognizer = new Recognizer();
+let recognition: Recognition = { shape: null, facing: 1 };
 const renderRate = new Rate();
 const detectRate = new Rate();
 
@@ -106,6 +110,7 @@ function start(scene: Scene): void {
         recorder.add(found, now);
         raw = found ? toHandFrame(found, aspect) : null;
         smoothed = raw ? smoother.next(raw, now) : null;
+        recognition = recognizer.update(smoothed, now);
         failure = '';
       }
     } catch (error) {
@@ -115,7 +120,7 @@ function start(scene: Scene): void {
     if (source?.video) recorder.update(now, source.video);
     renderRate.tick(now);
 
-    scene.render(smoothed, aspect, now);
+    scene.render(smoothed, recognition, aspect, now);
     drawDebug(scene, aspect, now);
   };
   requestAnimationFrame(frame);
@@ -142,6 +147,7 @@ function drawDebug(scene: Scene, aspect: number, now: number): void {
       `screen ${renderRate.perSecond(now)} fps   tracking ${detectRate.perSecond(now)} fps`,
       source.describe(),
       smoothed ? `hand: model says ${smoothed.handedness} (${smoothed.score.toFixed(2)})` : 'no hand',
+      `shape: ${recognition.shape ?? 'hand'}   ${SHAPES.map((s) => `${s.id} ${recognizer.tracker.score(s.id).toFixed(2)}`).join('  ')}`,
       `D hide   1-5 pose: ${POSE_LABELS.map((l) => (l === recorder.label ? `[${l}]` : l)).join(' ')}`,
       source.video ? recorder.status(now) : 'replaying a recording',
       ...(failure ? [failure] : []),

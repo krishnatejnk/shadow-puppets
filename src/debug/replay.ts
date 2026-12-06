@@ -3,6 +3,20 @@ import type { RawHand } from '../tracking/handFrame';
 
 const files = import.meta.glob<PoseRecording>('../../tests/fixtures/*.json', { import: 'default' });
 
+/** Recordings available, as `?replay=` values. */
+export function listRecordings(): string[] {
+  const counts = new Map<string, number>();
+  return Object.keys(files)
+    .map((path) => path.split('/').pop()!)
+    .sort()
+    .map((name) => {
+      const label = name.split('-')[0];
+      const index = counts.get(label) ?? 0;
+      counts.set(label, index + 1);
+      return `${label}:${index}`;
+    });
+}
+
 export interface Replay {
   aspect: number;
   name: string;

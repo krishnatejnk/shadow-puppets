@@ -15,6 +15,12 @@ export interface RenderInput {
   mask: HTMLCanvasElement;
   /** True when the mask has been redrawn since the last frame. */
   maskChanged: boolean;
+  /** The animal's mask, the same size, or null when only the hand shows. */
+  puppet: HTMLCanvasElement | null;
+  /** 0 = all `mask`, 1 = all `puppet`. */
+  blend: number;
+  /** How strongly to pull the half-blended outline together, 0..1. */
+  firm: number;
   /** Edge softness as a sigma in fractions of the paper height. */
   softness: number;
   presence: number;
@@ -27,6 +33,7 @@ export class ScreenRenderer {
   private readonly blur: WebGLProgram;
   private readonly screen: WebGLProgram;
   private readonly mask: WebGLTexture;
+  private readonly puppet: WebGLTexture;
   private readonly paper: WebGLTexture;
   private readonly frame: WebGLTexture;
   private targets: Target[] = [];
@@ -43,6 +50,7 @@ export class ScreenRenderer {
     this.blur = link(gl, VERTEX, BLUR);
     this.screen = link(gl, VERTEX, SCREEN);
     this.mask = texture(gl);
+    this.puppet = texture(gl);
     this.paper = texture(gl);
     this.frame = texture(gl);
   }
@@ -65,7 +73,7 @@ export class ScreenRenderer {
     upload(gl, this.frame, frameTexture(layout, ratio));
   }
 
-  render({ mask, maskChanged, softness, presence, candle }: RenderInput): void {
+  render({ mask, maskChanged, puppet, blend, firm, softness, presence, candle }: RenderInput): void {
     const { gl, layout, ratio } = this;
     if (!layout) return;
 
@@ -76,6 +84,7 @@ export class ScreenRenderer {
       this.createTargets(Math.max(1, mask.width >> 1), Math.max(1, mask.height >> 1));
     }
     if (maskChanged || resized) upload(gl, this.mask, mask);
+    if (puppet) upload(gl, this.puppet, puppet);
 
     // Blur at half resolution, across then down.
     const { width, height } = this.targetSize;
@@ -84,14 +93,19 @@ export class ScreenRenderer {
     gl.uniform2f(gl.getUniformLocation(this.blur, 'size'), width, height);
     gl.uniform1f(gl.getUniformLocation(this.blur, 'sigma'), Math.max(0.5, softness * height));
     gl.uniform1i(gl.getUniformLocation(this.blur, 'source'), 0);
-    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(gl.getUniformLocation(this.blur, 'other'), 1);
+    // The first pass blends hand and animal; the second only blurs.
     const passes = [
-      { from: this.mask, to: this.targets[0], direction: [1, 0] },
-      { from: this.targets[0].texture, to: this.targets[1], direction: [0, 1] },
+      { from: this.mask, other: puppet ? this.puppet : this.mask, mix: puppet ? blend : 0, to: this.targets[0], direction: [1, 0] },
+      { from: this.targets[0].texture, other: this.targets[0].texture, mix: 0, to: this.targets[1], direction: [0, 1] },
     ];
-    for (const { from, to, direction } of passes) {
+    for (const { from, other, mix, to, direction } of passes) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.framebuffer);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, other);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, from);
+      gl.uniform1f(gl.getUniformLocation(this.blur, 'blend'), mix);
       gl.uniform2f(gl.getUniformLocation(this.blur, 'direction'), direction[0], direction[1]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -113,6 +127,7 @@ export class ScreenRenderer {
     gl.uniform2f(at('flame'), candle.dx, candle.dy);
     gl.uniform1f(at('intensity'), candle.intensity);
     gl.uniform1f(at('presence'), presence);
+    gl.uniform1f(at('firm'), firm);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

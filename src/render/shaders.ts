@@ -9,22 +9,28 @@ void main() {
 export const BLUR = `#version 300 es
 precision highp float;
 uniform sampler2D source;
+uniform sampler2D other; // blended in before blurring, for the morph
+uniform float blend;
 uniform vec2 size;      // of the target, in texels
 uniform vec2 direction; // (1,0) or (0,1)
 uniform float sigma;    // in target texels
 out vec4 colour;
 
+float shape(vec2 at) {
+  return mix(texture(source, at).r, texture(other, at).r, blend);
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / size;
   vec2 texel = direction / size;
-  float total = texture(source, uv).r;
+  float total = shape(uv);
   float weights = 1.0;
   float reach = 3.0 * sigma;
   for (int i = 1; i <= 40; i++) {
     float x = float(i) * 1.35;
     if (x > reach) break;
     float w = exp(-0.5 * x * x / (sigma * sigma));
-    total += w * (texture(source, uv + texel * x).r + texture(source, uv - texel * x).r);
+    total += w * (shape(uv + texel * x) + shape(uv - texel * x));
     weights += 2.0 * w;
   }
   colour = vec4(vec3(total / weights), 1.0);
@@ -41,6 +47,7 @@ uniform vec4 sheet;      // paper rectangle: x, y, width, height in pixels
 uniform vec2 flame;      // flame offset, in paper heights
 uniform float intensity;
 uniform float presence;  // 0 = no shadow, 1 = fully there
+uniform float firm;      // 0 = soft as blurred, 1 = outline pulled together (mid-morph)
 out vec4 colour;
 
 float dither(vec2 p) {
@@ -68,7 +75,7 @@ void main() {
   vec2 cast_ = light + (uv - light) / (1.0 + flame.y * 0.8) + flame * 0.55;
   vec2 tall = vec2(0.0, 0.0035); // the flame is taller than it is wide
   float cover = 0.5 * (texture(shadow, cast_ - tall).r + texture(shadow, cast_ + tall).r);
-  cover = smoothstep(0.04, 0.96, cover) * presence;
+  cover = smoothstep(0.04 + 0.28 * firm, 0.96 - 0.28 * firm, cover) * presence;
 
   vec3 dark = vec3(0.14, 0.075, 0.04) * (0.55 + 0.55 * albedo) * (0.85 + 0.3 * glow);
   vec3 result = mix(lit, dark, cover * 0.95);

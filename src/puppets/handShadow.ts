@@ -73,7 +73,7 @@ export function drawHandShadow(
 }
 
 /** A curve from the wrist that leaves along the hand's axis and drops off the bottom. */
-function drawForearm(
+export function drawForearm(
   ctx: CanvasRenderingContext2D,
   wrist: Vec,
   axis: Vec,
@@ -144,7 +144,7 @@ function capsule(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, ra: number, rb: 
   }
 }
 
-function unit(x: number, y: number): Vec {
+export function unit(x: number, y: number): Vec {
   const length = Math.hypot(x, y);
   return length > 1e-6 ? { x: x / length, y: y / length } : { x: 0, y: 1 };
 }

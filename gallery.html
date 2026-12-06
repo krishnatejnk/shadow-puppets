@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shadow Puppets gallery</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <form id="controls">
+      <label>puppet <select id="puppet"></select></label>
+      <label>hand <select id="recording"></select></label>
+      <label>morph <input id="morph" type="range" min="0" max="1" step="0.01" value="1" /></label>
+      <label>closeness <input id="closeness" type="range" min="0.6" max="2.2" step="0.05" value="1" /></label>
+      <label><input id="flip" type="checkbox" /> face the other way</label>
+      <label><input id="play" type="checkbox" checked /> play recording</label>
+    </form>
+    <script type="module" src="/src/debug/gallery.ts"></script>
+  </body>
+</html>

@@ -30,6 +30,8 @@ Add `?cpu` to the address if tracking fails on the GPU.
 
 With `npm run dev`, `?replay=dog` plays a recording instead of opening the camera (`?replay=dog:1` for the second one).
 
+`/gallery.html` (dev only) shows each puppet on your recordings, with sliders for the morph and distance.
+
 ## Privacy
 
 The camera picture is never drawn or uploaded. The model and WASM are served by the site itself, and the Content-Security-Policy in `vercel.json` blocks connections to other origins.

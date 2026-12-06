@@ -1,4 +1,9 @@
+import { PUPPETS } from '../puppets';
 import { apparentScale, drawHandShadow } from '../puppets/handShadow';
+import { Morph } from '../puppets/morph';
+import { distance, features, ramp } from '../shapes/features';
+import type { Recognition } from '../shapes/recognizer';
+import type { ShapeId } from '../shapes/registry';
 import type { HandFrame } from '../tracking/handFrame';
 import { candleAt } from './candle';
 import { softnessFor } from './depth';
@@ -18,6 +23,11 @@ export class Scene {
   private renderer: ScreenRenderer;
   private readonly mask = document.createElement('canvas');
   private readonly ctx = this.mask.getContext('2d')!;
+  private readonly puppetMask = document.createElement('canvas');
+  private readonly puppetCtx = this.puppetMask.getContext('2d')!;
+  private readonly morph = new Morph<ShapeId>();
+  /** The gallery sets this to hold a puppet at a chosen point of its morph. */
+  pinned: { shape: ShapeId; progress: number } | null = null;
   private readonly presence = new Presence();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private softness = 0.008;
@@ -35,11 +45,19 @@ export class Scene {
     });
   }
 
-  render(hand: HandFrame | null, aspect: number, now: number): void {
+  render(hand: HandFrame | null, recognition: Recognition, aspect: number, now: number): void {
     const changed = this.fit(aspect, now);
     const { hand: shown, alpha } = this.presence.update(hand, now);
     const redraw = changed || shown !== this.drawn;
     if (redraw) this.drawMask(shown);
+
+    this.morph.update(shown ? recognition.shape : null, now);
+    const { shape, progress } = this.pinned ?? this.morph;
+    const animal = shown !== null && shape !== null && progress > 0;
+    // The animal moves on its own (blinks, twitches), so redraw it every frame.
+    if (animal) this.drawPuppet(shown, shape, recognition.facing, progress, now);
+    const midway = animal ? Math.sin(progress * Math.PI) : 0;
+    const candle = candleAt(now / 1000, this.calm.matches ? 0.25 : 1);
 
     if (shown) {
       // Ease toward the new softness so depth changes do not pop.
@@ -48,9 +66,13 @@ export class Scene {
     this.renderer.render({
       mask: this.mask,
       maskChanged: redraw,
-      softness: this.softness,
+      puppet: animal ? this.puppetMask : null,
+      blend: ramp(progress, 0, 1),
+      firm: midway,
+      // Mid-morph the shadow softens, as if drifting toward the flame, and the flame dips.
+      softness: this.softness + 0.018 * midway,
       presence: alpha,
-      candle: candleAt(now / 1000, this.calm.matches ? 0.25 : 1),
+      candle: { ...candle, intensity: candle.intensity * (1 - 0.07 * midway) },
     });
   }
 
@@ -70,22 +92,50 @@ export class Scene {
     const maskHeight = Math.max(1, Math.min(MASK_MAX_HEIGHT, Math.round(paper.height)));
     this.mask.height = maskHeight;
     this.mask.width = Math.max(1, Math.round((paper.width / paper.height) * maskHeight));
+    this.puppetMask.width = this.mask.width;
+    this.puppetMask.height = this.mask.height;
     return true;
   }
 
   private drawMask(hand: HandFrame | null): void {
     this.drawn = hand;
-    const { ctx, mask, layout } = this;
+    const { ctx, mask } = this;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, mask.width, mask.height);
     if (!hand) return;
 
+    const { points, pxPerMetre } = this.place(hand);
+    ctx.fillStyle = '#fff';
+    drawHandShadow(ctx, points, pxPerMetre, mask.height);
+  }
+
+  private drawPuppet(hand: HandFrame, shape: ShapeId, facing: 1 | -1, progress: number, now: number): void {
+    const { puppetCtx: ctx, puppetMask: mask } = this;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, mask.width, mask.height);
+    const { points, pxPerMetre } = this.place(hand);
+    ctx.fillStyle = '#fff';
+    PUPPETS[shape](ctx, {
+      points,
+      pxPerMetre,
+      features: features(hand),
+      unit: pxPerMetre * distance(hand.world[0], hand.world[9]),
+      bottom: mask.height,
+      facing,
+      // The eye and mouth appear only once the outline has nearly formed.
+      detail: ramp(progress, 0.65, 1),
+      seconds: now / 1000,
+    });
+  }
+
+  /** The hand in mask pixels. */
+  private place(hand: HandFrame) {
+    const { layout, mask } = this;
     const k = mask.height / layout.paper.height;
     const points = hand.points.map((p) => {
       const s = toScreen(layout, p);
       return { x: (s.x - layout.paper.x) * k, y: (s.y - layout.paper.y) * k };
     });
-    ctx.fillStyle = '#fff';
-    drawHandShadow(ctx, points, apparentScale(hand) * layout.scale * k, mask.height);
+    return { points, pxPerMetre: apparentScale(hand) * layout.scale * k };
   }
 }
