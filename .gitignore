@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/wasm/
+.claude/settings.local.json
+.vercel/
+*.log
