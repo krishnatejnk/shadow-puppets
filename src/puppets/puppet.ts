@@ -6,6 +6,8 @@ export interface PuppetInput {
   /** The 21 landmarks in mask pixels. */
   points: Vec[];
   features: Features;
+  /** How far the dog's jaw is open, 0..1, from the pinky. */
+  jaw: number;
   /** Palm length in mask pixels; puppets are measured in these. */
   unit: number;
   pxPerMetre: number;

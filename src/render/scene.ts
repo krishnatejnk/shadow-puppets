@@ -1,6 +1,7 @@
 import { PUPPETS } from '../puppets';
 import { apparentScale, drawHandShadow } from '../puppets/handShadow';
 import { Morph } from '../puppets/morph';
+import { jawOpening } from '../shapes/dog';
 import { distance, features, ramp } from '../shapes/features';
 import type { Recognition } from '../shapes/recognizer';
 import type { ShapeId } from '../shapes/registry';
@@ -119,6 +120,7 @@ export class Scene {
       points,
       pxPerMetre,
       features: features(hand),
+      jaw: jawOpening(hand),
       unit: pxPerMetre * distance(hand.world[0], hand.world[9]),
       bottom: mask.height,
       facing,

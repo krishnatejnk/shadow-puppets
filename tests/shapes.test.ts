@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PoseRecording } from '../src/debug/recorder';
 import { Morph, MORPH_IN_MS, MORPH_OUT_MS } from '../src/puppets/morph';
+import { jawOpening } from '../src/shapes/dog';
 import { features } from '../src/shapes/features';
-import { rabbitScore } from '../src/shapes/rabbit';
 import { Recognizer } from '../src/shapes/recognizer';
+import { SHAPES } from '../src/shapes/registry';
 import { ShapeTracker } from '../src/shapes/stateMachine';
 import { toHandFrame, type RawHand } from '../src/tracking/handFrame';
 import { HandSmoother } from '../src/tracking/smoother';
@@ -13,8 +14,9 @@ const dir = new URL('./fixtures/', import.meta.url);
 const recordings = readdirSync(dir)
   .filter((name) => name.endsWith('.json'))
   .map((name) => ({ name, ...(JSON.parse(readFileSync(new URL(name, dir), 'utf8')) as PoseRecording) }));
-const rabbits = recordings.filter((r) => r.label === 'rabbit');
-const others = recordings.filter((r) => r.label !== 'rabbit');
+const animals = recordings.filter((r) => r.label !== 'relaxed');
+
+const same = (hand: RawHand): RawHand => hand;
 
 const mirrored = (hand: RawHand): RawHand => ({
   ...hand,
@@ -23,7 +25,7 @@ const mirrored = (hand: RawHand): RawHand => ({
 });
 
 /** Runs a recording through the same steps as the app. */
-function play({ frames, video }: PoseRecording, change = (hand: RawHand) => hand) {
+function play({ frames, video }: PoseRecording, change = same) {
   const smoother = new HandSmoother();
   const recognizer = new Recognizer();
   return frames.map((frame) => {
@@ -32,35 +34,46 @@ function play({ frames, video }: PoseRecording, change = (hand: RawHand) => hand
   });
 }
 
-describe('rabbit on your recordings', () => {
-  it('has both kinds of recording to test against', () => {
-    expect(rabbits.length).toBeGreaterThan(0);
-    expect(others.length).toBeGreaterThan(0);
+describe('shapes on your recordings', () => {
+  it('has a recording of every animal and of a relaxed hand', () => {
+    const labels = new Set(recordings.map((r) => r.label));
+    expect([...labels].sort()).toEqual([...SHAPES.map((shape) => shape.id), 'relaxed'].sort());
   });
 
-  it.each(rabbits)('recognises $name quickly and holds it', (recording) => {
+  it.each(animals)('recognises $name quickly and holds it', (recording) => {
     const seen = play(recording);
-    const first = seen.findIndex((s) => s.shape === 'rabbit');
+    const first = seen.findIndex((s) => s.shape !== null);
     expect(first).toBeGreaterThanOrEqual(0);
     expect(seen[first].t).toBeLessThan(600);
-    expect(seen.slice(first).every((s) => s.shape === 'rabbit')).toBe(true);
+    expect(new Set(seen.slice(first).map((s) => s.shape))).toEqual(new Set([recording.label]));
   });
 
-  it.each(others)('never calls $name a rabbit, on either hand', (recording) => {
-    for (const change of [undefined, mirrored]) {
-      expect(play(recording, change).some((s) => s.shape === 'rabbit')).toBe(false);
+  it.each(recordings)('never mistakes $name for another animal, on either hand', (recording) => {
+    for (const change of [same, mirrored]) {
+      for (const { shape } of play(recording, change)) expect([null, recording.label]).toContain(shape);
+      // Frame by frame, no other shape comes close enough to trigger.
       for (const frame of recording.frames) {
-        const hand = toHandFrame((change ?? ((h) => h))(frame), recording.video.width / recording.video.height);
-        expect(rabbitScore(features(hand))).toBeLessThan(0.7);
+        const f = features(toHandFrame(change(frame), recording.video.width / recording.video.height));
+        for (const shape of SHAPES) {
+          if (shape.id !== recording.label) expect(shape.score(f), shape.id).toBeLessThan(0.7);
+        }
       }
     }
   });
 
-  it.each(rabbits)('turns around when $name is mirrored', (recording) => {
+  it.each(animals)('turns around when $name is mirrored', (recording) => {
     const facing = play(recording).at(-1)!.facing;
     const flipped = play(recording, mirrored).at(-1)!;
-    expect(flipped.shape).toBe('rabbit');
+    expect(flipped.shape).toBe(recording.label);
     expect(flipped.facing).toBe(-facing);
+  });
+});
+
+describe('dog jaw', () => {
+  it.each(recordings.filter((r) => r.label === 'dog'))('goes from closed to wide open in $name', ({ frames, video }) => {
+    const openings = frames.map((frame) => jawOpening(toHandFrame(frame, video.width / video.height)));
+    expect(Math.min(...openings)).toBeLessThan(0.15);
+    expect(Math.max(...openings)).toBeGreaterThan(0.5);
   });
 });
 

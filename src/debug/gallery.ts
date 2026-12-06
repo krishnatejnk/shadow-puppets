@@ -1,7 +1,7 @@
 /** Dev only (/gallery.html): look at each puppet on recorded hands and tune it. */
 import { Scene } from '../render/scene';
 import { SHAPES, type ShapeId } from '../shapes/registry';
-import { toHandFrame, type HandFrame } from '../tracking/handFrame';
+import { toHandFrame, type HandFrame, type RawHand } from '../tracking/handFrame';
 import { listRecordings, loadReplay, type Replay } from './replay';
 
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
@@ -9,7 +9,7 @@ const puppet = $<HTMLSelectElement>('#puppet');
 const recording = $<HTMLSelectElement>('#recording');
 const morph = $<HTMLInputElement>('#morph');
 const closeness = $<HTMLInputElement>('#closeness');
-const flip = $<HTMLInputElement>('#flip');
+const mirror = $<HTMLInputElement>('#mirror');
 const play = $<HTMLInputElement>('#play');
 
 const scene = new Scene($<HTMLCanvasElement>('#stage'));
@@ -21,6 +21,7 @@ puppet.value = query.get('puppet') ?? SHAPES[0].id;
 recording.value = query.get('hand') ?? `${puppet.value}:0`;
 morph.value = query.get('morph') ?? '1';
 closeness.value = query.get('closeness') ?? '1';
+mirror.checked = query.has('mirror');
 
 let replay: Replay | null = null;
 const load = async () => (replay = await loadReplay(recording.value));
@@ -40,6 +41,15 @@ function nearer(hand: HandFrame, aspect: number, k: number): HandFrame {
   };
 }
 
+/** The same pose made with the other hand. */
+function mirrored(raw: RawHand): RawHand {
+  return {
+    ...raw,
+    landmarks: raw.landmarks.map((p) => ({ ...p, x: 1 - p.x })),
+    worldLandmarks: raw.worldLandmarks.map((p) => ({ ...p, x: -p.x })),
+  };
+}
+
 let frozenAt = 0;
 function frame() {
   requestAnimationFrame(frame);
@@ -47,10 +57,11 @@ function frame() {
   if (!replay) return;
   if (play.checked) frozenAt = now;
 
-  const hand = nearer(toHandFrame(replay.at(frozenAt), replay.aspect), replay.aspect, Number(closeness.value));
+  const raw = replay.at(frozenAt);
+  const posed = toHandFrame(mirror.checked ? mirrored(raw) : raw, replay.aspect);
+  const hand = nearer(posed, replay.aspect, Number(closeness.value));
   const shape = puppet.value as ShapeId;
-  const natural = SHAPES.find((s) => s.id === shape)!.facing(hand) >= 0 ? 1 : -1;
-  const facing = flip.checked ? (-natural as 1 | -1) : natural;
+  const facing = SHAPES.find((s) => s.id === shape)!.facing(hand) >= 0 ? 1 : -1;
   scene.pinned = { shape, progress: Number(morph.value) };
   scene.render(hand, { shape, facing }, replay.aspect, now);
 }

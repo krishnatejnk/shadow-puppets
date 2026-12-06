@@ -6,7 +6,8 @@
  * middle fingers, so they stay exactly where yours are.
  */
 import { ramp } from '../shapes/features';
-import { drawForearm, unit as normalise, type Vec } from './handShadow';
+import { bodyFrame } from './frame';
+import { drawForearm, type Vec } from './handShadow';
 import { pulse, type Puppet, type PuppetInput } from './puppet';
 
 /** `open` drops the lower lip, `twitch` bobs the nose. */
@@ -40,17 +41,11 @@ const EAR_SLIT = `M 0.28 0 C 0.46 -0.07 0.74 -0.075 0.90 -0.01 C 0.72 0.035 0.46
 const MIN_EAR_SPREAD = 0.3;
 
 export const drawRabbit: Puppet = (ctx, input) => {
-  const { points, unit, pxPerMetre, bottom, facing, detail, seconds, features } = input;
-  const wrist = points[0];
-  const axis = normalise(points[9].x - wrist.x, points[9].y - wrist.y);
-  const tilt = Math.max(-0.5, Math.min(0.5, Math.atan2(axis.x, -axis.y)));
-  /** Head coordinates to mask pixels. */
-  const at = (x: number, y: number): Vec => ({
-    x: wrist.x + (x * facing * Math.cos(tilt) - y * Math.sin(tilt)) * unit,
-    y: wrist.y + (x * facing * Math.sin(tilt) + y * Math.cos(tilt)) * unit,
-  });
+  const { points, pxPerMetre, bottom, facing, detail, seconds, features } = input;
+  const frame = bodyFrame(input, 90, 0.5);
+  const { at } = frame;
 
-  drawForearm(ctx, wrist, axis, (metres) => metres * pxPerMetre, bottom);
+  drawForearm(ctx, points[0], frame.axis, (metres) => metres * pxPerMetre, bottom);
 
   const far = placeEar(input, at(-0.12, -0.9), 9, 12);
   const near = placeEar(input, at(0.14, -0.9), 5, 8);
@@ -69,10 +64,7 @@ export const drawRabbit: Puppet = (ctx, input) => {
   // Loosen the thumb from your other fingers and the mouth opens.
   const open = Math.max(ramp(Math.min(features.gap(4, 16), features.gap(4, 20)), 0.25, 0.8), pulse(seconds, 6.1, 0.3, 4) * 0.4);
 
-  ctx.save();
-  ctx.translate(wrist.x, wrist.y);
-  ctx.rotate(tilt);
-  ctx.scale(facing * unit, unit);
+  frame.enter(ctx);
   ctx.fillStyle = '#fff';
   ctx.fill(new Path2D(head(open, twitch)));
 
