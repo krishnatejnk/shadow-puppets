@@ -28,9 +28,11 @@ body {
   justify-content: center;
   padding: 1.5rem;
   text-align: center;
+  overflow: auto;
 }
 
 .card {
+  margin: auto;
   max-width: 28rem;
   padding: 1rem 2rem;
   border-radius: 1rem;
@@ -95,7 +97,7 @@ body {
   position: absolute;
   bottom: 0;
   left: 0;
-  max-width: calc(100% - 14rem);
+  max-width: calc(100% - 20rem);
   font-style: italic;
 }
 
@@ -109,6 +111,7 @@ body {
 }
 
 #actions button {
+  touch-action: manipulation;
   font: inherit;
   font-size: 0.8rem;
   color: inherit;
@@ -178,14 +181,45 @@ body {
   letter-spacing: 0.08em;
 }
 
-@media (max-width: 36rem) {
+/* Fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+  #actions button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+@media (max-width: 44rem) {
   #hint {
-    bottom: 2.6rem;
+    bottom: 3.5rem;
     max-width: 100%;
   }
 
   #card {
     top: 2rem;
+  }
+}
+
+/* A phone on its side: keep the card out of the animal's way. */
+@media (max-height: 30rem) {
+  #card {
+    left: 0;
+    min-width: 0;
+    padding: 0.3rem 0.8rem 0.4rem;
+    transform: translate(0, -0.6rem);
+  }
+
+  #card.shown {
+    transform: none;
+  }
+
+  #card strong {
+    font-size: 1.1rem;
+  }
+
+  .card h1 {
+    margin: 0.4rem 0;
+    font-size: 1.5rem;
   }
 }
 

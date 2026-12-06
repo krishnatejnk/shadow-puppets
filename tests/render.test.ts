@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PoseRecording } from '../src/debug/recorder';
 import { apparentScale } from '../src/puppets/handShadow';
 import { candleAt } from '../src/render/candle';
-import { softnessFor } from '../src/render/depth';
+import { softnessFor, softnessScale } from '../src/render/depth';
 import { computeLayout, toScreen } from '../src/render/layout';
 import { Presence } from '../src/render/presence';
 import { toHandFrame, type HandFrame } from '../src/tracking/handFrame';
@@ -78,5 +78,12 @@ describe('Presence', () => {
     expect(fading.alpha).toBeGreaterThan(0);
     expect(fading.alpha).toBeLessThan(1);
     expect(run(null, 600)).toEqual({ hand: null, alpha: 0 });
+  });
+});
+
+describe('softnessScale', () => {
+  it('leaves wide screens alone and sharpens tall ones to match the smaller hand', () => {
+    expect(softnessScale(810, 726)).toBe(1);
+    expect(softnessScale(464, 808)).toBeCloseTo(0.574, 2);
   });
 });

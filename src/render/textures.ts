@@ -68,18 +68,30 @@ export function paperTexture(width: number, height: number): HTMLCanvasElement {
     }
     const nx = -Math.sin(heading);
     const ny = Math.cos(heading);
+    const [fromX, fromY] = path[0];
+    const [toX, toY] = path[path.length - 1];
     for (const [side, tone] of [[-1, '255, 255, 255'], [1, '105, 105, 105']] as const) {
       // Layered strokes fake a soft edge without a canvas blur filter.
       for (const [spread, alpha] of [[22, 0.018], [12, 0.028], [5, 0.045], [1.5, 0.07]]) {
-        ctx.strokeStyle = `rgba(${tone}, ${alpha * (long ? 1.3 : 1)})`;
+        // Creases rise out of the flat paper and sink back into it.
+        const fade = ctx.createLinearGradient(fromX, fromY, toX, toY);
+        for (const [stop, share] of [[0, 0], [0.3, 1], [0.65, 0.85], [1, 0]]) {
+          fade.addColorStop(stop, `rgba(${tone}, ${alpha * share * (long ? 1.5 : 1.15)})`);
+        }
+        ctx.strokeStyle = fade;
         ctx.lineWidth = Math.max(1, spread * unit);
         ctx.beginPath();
-        path.forEach(([px, py], j) => {
-          const ox = px + nx * side * spread * 0.45 * unit;
-          const oy = py + ny * side * spread * 0.45 * unit;
-          if (j) ctx.lineTo(ox, oy);
-          else ctx.moveTo(ox, oy);
-        });
+        const shifted = path.map(([px, py]) => [
+          px + nx * side * spread * 0.45 * unit,
+          py + ny * side * spread * 0.45 * unit,
+        ]);
+        ctx.moveTo(shifted[0][0], shifted[0][1]);
+        // Curve through the midpoints, so there are no corners.
+        for (let j = 1; j < shifted.length - 1; j++) {
+          const [cx, cy] = shifted[j];
+          ctx.quadraticCurveTo(cx, cy, (cx + shifted[j + 1][0]) / 2, (cy + shifted[j + 1][1]) / 2);
+        }
+        ctx.lineTo(shifted[shifted.length - 1][0], shifted[shifted.length - 1][1]);
         ctx.stroke();
       }
     }
@@ -183,6 +195,28 @@ export function frameTexture(layout: Layout, ratio: number): HTMLCanvasElement {
   ctx.strokeRect(left - wood * 0.18, top - wood * 0.18, right - left + wood * 0.36, bottom - top + wood * 0.36);
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
   ctx.strokeRect(outer[0], outer[1], outer[2] - outer[0], outer[3] - outer[1]);
+
+  // Mitre joints where the rails meet.
+  for (const [fromX, fromY, toX, toY] of [
+    [outer[0], outer[1], left, top],
+    [outer[2], outer[1], right, top],
+    [outer[2], outer[3], right, bottom],
+    [outer[0], outer[3], left, bottom],
+  ]) {
+    for (const [offset, style] of [[0, 'rgba(0, 0, 0, 0.7)'], [1, 'rgba(214, 146, 78, 0.22)']] as const) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = Math.max(1, ratio);
+      ctx.beginPath();
+      ctx.moveTo(fromX + offset * ratio, fromY);
+      ctx.lineTo(toX + offset * ratio, toY);
+      ctx.stroke();
+    }
+  }
+
+  // Light spilling off the paper onto the edge of the wood.
+  ctx.strokeStyle = 'rgba(255, 168, 78, 0.22)';
+  ctx.lineWidth = Math.max(1, wood * 0.06);
+  ctx.strokeRect(left - wood * 0.03, top - wood * 0.03, right - left + wood * 0.06, bottom - top + wood * 0.06);
 
   ctx.clearRect(left, top, right - left, bottom - top);
   return element;

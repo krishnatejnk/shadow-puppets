@@ -12,3 +12,11 @@ export function softnessFor(scale: number): number {
   const t = Math.min(1, Math.max(0, (palm - 0.14) / (0.45 - 0.14)));
   return 0.0035 + (0.026 - 0.0035) * t * t * (3 - 2 * t);
 }
+
+/**
+ * Softness is measured in paper heights. Where the hand is drawn small compared
+ * with the paper, as on a tall phone screen, the blur shrinks with it.
+ */
+export function softnessScale(imageScale: number, paperHeight: number): number {
+  return Math.min(1, imageScale / paperHeight);
+}

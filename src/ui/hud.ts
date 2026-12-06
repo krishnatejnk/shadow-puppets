@@ -9,6 +9,7 @@ export class Hud {
   private readonly hint = find<HTMLElement>('#hint');
   private readonly card = find<HTMLElement>('#card');
   private readonly cardName = find<HTMLElement>('#card strong');
+  readonly soundButton = find<HTMLButtonElement>('#sound');
   readonly snapshotButton = find<HTMLButtonElement>('#snapshot');
   readonly recordButton = find<HTMLButtonElement>('#record');
   private cardTimer = 0;
@@ -30,6 +31,11 @@ export class Hud {
     const recording = elapsedMs !== null;
     this.recordButton.classList.toggle('recording', recording);
     setText(this.recordButton, recording ? `stop ${Math.floor(elapsedMs / 1000)}s` : 'record');
+  }
+
+  setSound(on: boolean): void {
+    setText(this.soundButton, on ? 'sound on' : 'sound off');
+    this.soundButton.setAttribute('aria-pressed', String(on));
   }
 
   celebrate(shape: ShapeId): void {

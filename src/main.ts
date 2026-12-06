@@ -1,3 +1,5 @@
+import { Crackle } from './audio/crackle';
+import { keepAwake } from './camera/awake';
 import { newFrames } from './camera/frames';
 import { CameraMeter, DARK_BELOW } from './camera/meter';
 import { describeCameraError, startCamera, stopCamera } from './camera/webcam';
@@ -41,7 +43,8 @@ interface HandSource {
 }
 
 let source: HandSource | null = null;
-let showDebug = false;
+// `?debug` opens the debug view where there is no keyboard, such as on a phone.
+let showDebug = query.has('debug');
 let raw: HandFrame | null = null;
 let smoothed: HandFrame | null = null;
 let failure = '';
@@ -63,6 +66,8 @@ let snapshotWanted = false;
 let clip: Clip | null = null;
 const format = clipFormat();
 if (!format) hud.recordButton.hidden = true;
+const crackle = new Crackle();
+if (typeof AudioContext === 'undefined') hud.soundButton.hidden = true;
 
 startButton.addEventListener('click', async () => {
   startButton.disabled = true;
@@ -99,7 +104,15 @@ function showStage(): void {
 /** If the camera is unplugged or access is withdrawn, go back to the start. */
 function watchCamera(video: HTMLVideoElement): void {
   const stream = video.srcObject as MediaStream;
+  const letSleep = keepAwake();
+  // Phones pause the hidden video when you switch away; start it again.
+  const resume = () => {
+    if (document.visibilityState === 'visible') video.play().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', resume);
   stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+    letSleep();
+    document.removeEventListener('visibilitychange', resume);
     stopCamera(video);
     source = null;
     raw = smoothed = null;
@@ -112,6 +125,15 @@ function watchCamera(video: HTMLVideoElement): void {
     startButton.disabled = false;
   });
 }
+
+hud.soundButton.addEventListener('click', async () => {
+  try {
+    hud.setSound(await crackle.toggle());
+  } catch (error) {
+    console.error(error);
+    hud.soundButton.hidden = true;
+  }
+});
 
 hud.snapshotButton.addEventListener('click', () => (snapshotWanted = true));
 
@@ -279,6 +301,9 @@ async function boot(): Promise<void> {
     return;
   }
   start(scene);
+  if (softwareGraphics()) {
+    statusLine.textContent = 'This may be slow: graphics acceleration looks to be off in this browser.';
+  }
 
   const wanted = query.get('replay');
   if (wantsReplay && wanted) {

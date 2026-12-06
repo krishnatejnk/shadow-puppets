@@ -1,6 +1,6 @@
 # Shadow Puppets: build plan
 
-Status: approved. Steps 1 to 5 built; steps 4 and 5 wait for webcam testing (see the table in section 9). The 13 fps on the laptop came with the browser drawing in software (no graphics chip); the speed with graphics acceleration on is not yet confirmed.
+Status: approved. Steps 1 to 5 built and tried on the laptop, which runs at a good frame rate with graphics acceleration on. Step 6: sound, texture polish and phone layout are built; GitHub, Vercel and a real-phone test are still to do.
 
 ## Findings that change the brief
 

@@ -8,7 +8,7 @@ import type { ShapeId } from '../shapes/registry';
 import { softwareGraphics } from '../tracking/graphics';
 import type { HandFrame } from '../tracking/handFrame';
 import { candleAt } from './candle';
-import { softnessFor } from './depth';
+import { softnessFor, softnessScale } from './depth';
 import { computeLayout, toScreen, type Layout } from './layout';
 import { Presence } from './presence';
 import { ScreenRenderer } from './renderer';
@@ -77,7 +77,7 @@ export class Scene {
       blend: ramp(progress, 0, 1),
       firm: midway,
       // Mid-morph the shadow softens, as if drifting toward the flame, and the flame dips.
-      softness: this.softness + 0.018 * midway,
+      softness: (this.softness + 0.018 * midway) * softnessScale(this.layout.scale, this.layout.paper.height),
       presence: alpha,
       candle: { ...candle, intensity: candle.intensity * (1 - 0.07 * midway) },
     });
