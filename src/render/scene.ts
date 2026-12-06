@@ -5,6 +5,7 @@ import { jawOpening } from '../shapes/dog';
 import { distance, features, ramp } from '../shapes/features';
 import type { Recognition } from '../shapes/recognizer';
 import type { ShapeId } from '../shapes/registry';
+import { softwareGraphics } from '../tracking/graphics';
 import type { HandFrame } from '../tracking/handFrame';
 import { candleAt } from './candle';
 import { softnessFor } from './depth';
@@ -15,6 +16,8 @@ import { ScreenRenderer } from './renderer';
 /** The shadow is soft, so its mask never needs to be large. */
 const MASK_MAX_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 1.5;
+/** Without a graphics chip every pixel is drawn by the processor, which tracking needs. */
+const SOFTWARE_PIXEL_RATIO = 1;
 /** Repainting the paper is slow, so wait for a window resize to finish. */
 const RESIZE_SETTLE_MS = 200;
 
@@ -34,6 +37,7 @@ export class Scene {
   /** While true the size is frozen; a video cannot change size midway. */
   locked = false;
   private softness = 0.008;
+  private readonly maxRatio = softwareGraphics() ? SOFTWARE_PIXEL_RATIO : MAX_PIXEL_RATIO;
   private sized = '';
   private wanted = { key: '', since: 0 };
   private drawn: HandFrame | null = null;
@@ -81,7 +85,7 @@ export class Scene {
 
   private fit(aspect: number, now: number): boolean {
     const { innerWidth: width, innerHeight: height } = window;
-    const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+    const ratio = Math.min(this.maxRatio, window.devicePixelRatio || 1);
     const key = `${width}x${height}@${ratio}:${aspect.toFixed(3)}`;
     if (key === this.sized || (this.locked && this.sized)) return false;
     if (key !== this.wanted.key) this.wanted = { key, since: now };

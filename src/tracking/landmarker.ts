@@ -1,4 +1,5 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { softwareGraphics } from './graphics';
 import type { RawHand } from './handFrame';
 
 export interface HandTracker {
@@ -17,7 +18,8 @@ export async function createHandTracker(forceCpu = false): Promise<HandTracker> 
       numHands: 1,
     });
 
-  let delegate: 'GPU' | 'CPU' = forceCpu ? 'CPU' : 'GPU';
+  // Imitated graphics "work" but are far slower than asking the processor directly.
+  let delegate: 'GPU' | 'CPU' = forceCpu || softwareGraphics() ? 'CPU' : 'GPU';
   let landmarker: HandLandmarker;
   try {
     landmarker = await create(delegate);

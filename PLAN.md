@@ -1,6 +1,6 @@
 # Shadow Puppets: build plan
 
-Status: approved. Steps 1 to 5 built; steps 4 and 5 wait for webcam testing (see the table in section 9). The 13 fps seen on the laptop is not yet explained.
+Status: approved. Steps 1 to 5 built; steps 4 and 5 wait for webcam testing (see the table in section 9). The 13 fps on the laptop came with the browser drawing in software (no graphics chip); the speed with graphics acceleration on is not yet confirmed.
 
 ## Findings that change the brief
 

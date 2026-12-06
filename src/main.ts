@@ -1,6 +1,7 @@
+import { newFrames } from './camera/frames';
 import { CameraMeter, DARK_BELOW } from './camera/meter';
 import { describeCameraError, startCamera, stopCamera } from './camera/webcam';
-import { graphicsName, slowPart } from './debug/diagnose';
+import { slowPart } from './debug/diagnose';
 import { drawOverlay } from './debug/overlay';
 import { POSE_LABELS } from './debug/poses';
 import { PoseRecorder } from './debug/recorder';
@@ -12,6 +13,7 @@ import { Recognizer, type Recognition } from './shapes/recognizer';
 import { SHAPES } from './shapes/registry';
 import { toHandFrame, type HandFrame, type RawHand } from './tracking/handFrame';
 import { createHandTracker } from './tracking/landmarker';
+import { graphicsName, softwareGraphics } from './tracking/graphics';
 import { HandSmoother } from './tracking/smoother';
 import { browserStore, Discoveries } from './ui/discoveries';
 import { hintFor } from './ui/hints';
@@ -50,7 +52,6 @@ const recognizer = new Recognizer();
 let recognition: Recognition = { shape: null, facing: 1 };
 const renderRate = new Rate();
 const detectRate = new Rate();
-let graphics = '';
 
 const hud = new Hud();
 const wantsReplay = import.meta.env.DEV && query.has('replay');
@@ -136,7 +137,7 @@ async function cameraSource(video: HTMLVideoElement): Promise<HandSource> {
   const tracker = await createHandTracker(query.has('cpu'));
   // The first detection is far slower than the rest; get it done behind the intro.
   tracker.detect(video, performance.now());
-  let lastVideoTime = -1;
+  const isNewFrame = newFrames(video);
   let detectMs = 0;
   return {
     video,
@@ -145,8 +146,7 @@ async function cameraSource(video: HTMLVideoElement): Promise<HandSource> {
     aspect: () => video.videoWidth / video.videoHeight || 4 / 3,
     poll(now) {
       // The screen refreshes faster than the camera; only detect on new frames.
-      if (video.currentTime === lastVideoTime || video.readyState < 2) return undefined;
-      lastVideoTime = video.currentTime;
+      if (video.readyState < 2 || !isNewFrame(now)) return undefined;
       const found = tracker.detect(video, now);
       const took = performance.now() - now;
       detectMs = detectMs ? detectMs * 0.9 + took * 0.1 : took;
@@ -160,7 +160,6 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === 'd') showDebug = !showDebug;
-  if (showDebug) graphics ||= graphicsName();
   if (!showDebug) return;
   if (key === 'c' && source?.video) recorder.start(performance.now());
   const label = POSE_LABELS[Number(key) - 1];
@@ -258,8 +257,8 @@ function drawDebug(scene: Scene, aspect: number, now: number): void {
     lines: [
       `screen ${screenFps} fps   tracking ${trackingFps} fps   camera ${cameraFps?.toFixed(0) ?? '?'} fps`,
       source.describe(),
-      `light ${light?.toFixed(0) ?? '?'}/100   graphics: ${graphics}`,
-      ...(meter ? [slowPart({ screenFps, trackingFps, cameraFps, detectMs: source.detectMs() })] : []),
+      `light ${light?.toFixed(0) ?? '?'}/100   graphics: ${graphicsName()}`,
+      ...(meter ? [slowPart({ screenFps, trackingFps, cameraFps, detectMs: source.detectMs(), software: softwareGraphics() })] : []),
       smoothed ? `hand: model says ${smoothed.handedness} (${smoothed.score.toFixed(2)})` : 'no hand',
       `shape: ${recognition.shape ?? 'hand'}   ${SHAPES.map((s) => `${s.id} ${recognizer.tracker.score(s.id).toFixed(2)}`).join('  ')}`,
       `D hide   1-5 pose: ${POSE_LABELS.map((l) => (l === recorder.label ? `[${l}]` : l)).join(' ')}`,

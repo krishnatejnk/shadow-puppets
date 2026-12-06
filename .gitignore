@@ -4,3 +4,7 @@ public/wasm/
 .claude/settings.local.json
 .vercel/
 *.log
+# Snapshots and clips made while testing
+shadow-*.png
+shadow-*.mp4
+shadow-*.webm

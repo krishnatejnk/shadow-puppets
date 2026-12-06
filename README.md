@@ -36,6 +36,8 @@ Recordings hold the 21 hand points only, never pictures. With `npm run dev` they
 
 Add `?cpu` to the address if tracking fails on the GPU.
 
+**Slow, and the debug view says `Microsoft Basic Render Driver` or `SwiftShader`?** The browser is not using your graphics chip. Turn on graphics acceleration in the browser's settings (in Chrome and Edge it is under System), then restart the browser. The app copes by tracking on the processor and drawing less sharply, but it stays much slower than with a graphics chip.
+
 With `npm run dev`, `?replay=dog` plays a recording instead of opening the camera (`?replay=dog:1` for the second one).
 
 `/gallery.html` (dev only) shows each puppet on your recordings, with sliders for the morph and distance.
