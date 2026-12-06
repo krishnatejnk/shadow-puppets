@@ -1,6 +1,6 @@
 # Shadow Puppets: build plan
 
-Status: approved. Steps 1 to 5 built and tried on the laptop, which runs at a good frame rate with graphics acceleration on. Step 6: sound, texture polish and phone layout are built; GitHub, Vercel and a real-phone test are still to do.
+Status: approved. Steps 1 to 5 built and tried on the laptop, which runs at a good frame rate with graphics acceleration on. Step 6: sound, texture polish and phone layout are built; the code is on GitHub; the Vercel deploy and a real-phone test are still to do.
 
 ## Findings that change the brief
 
