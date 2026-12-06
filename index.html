@@ -9,11 +9,14 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
+    <canvas id="overlay"></canvas>
     <main id="intro">
-      <h1>Shadow Puppets</h1>
-      <p>Your camera is only used to find your hand. The picture is never shown and never leaves this device.</p>
-      <button id="start" type="button">allow camera</button>
-      <p id="status" role="status"></p>
+      <div class="card">
+        <h1>Shadow Puppets</h1>
+        <p>Your camera is only used to find your hand. The picture is never shown and never leaves this device.</p>
+        <button id="start" type="button">allow camera</button>
+        <p id="status" role="status"></p>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

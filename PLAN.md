@@ -1,6 +1,6 @@
 # Shadow Puppets: build plan
 
-Status: approved. Step 1 built, waiting for webcam testing (see the table in section 9).
+Status: approved. Steps 1 and 2 built; step 2 waits for webcam testing (see the table in section 9).
 
 ## Findings that change the brief
 

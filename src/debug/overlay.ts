@@ -1,3 +1,4 @@
+import { toScreen, type Layout } from '../render/layout';
 import type { HandFrame, Point } from '../tracking/handFrame';
 
 const BONES: [number, number][] = [
@@ -10,6 +11,7 @@ const BONES: [number, number][] = [
 ];
 
 export interface OverlayState {
+  layout: Layout;
   /** Camera width / height. */
   aspect: number;
   raw: HandFrame | null;
@@ -17,27 +19,31 @@ export interface OverlayState {
   lines: string[];
 }
 
-/** Draws landmark points and numbers. The camera picture is never drawn. */
-export function drawOverlay(ctx: CanvasRenderingContext2D, width: number, height: number, state: OverlayState): void {
-  // Fit the camera's frame inside the window so you can see where its edges are.
-  const scale = Math.min(width / state.aspect, height);
-  const left = (width - state.aspect * scale) / 2;
-  const top = (height - scale) / 2;
-  const at = (p: Point): [number, number] => [left + p.x * scale, top + p.y * scale];
+/** Draws landmark points and numbers over the shadow. The camera picture is never drawn. */
+export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState): void {
+  const at = (p: Point): [number, number] => {
+    const s = toScreen(state.layout, p);
+    return [s.x, s.y];
+  };
 
-  ctx.strokeStyle = 'rgba(243, 217, 168, 0.25)';
+  // Where the camera's view ends.
+  const [left, top] = at({ x: 0, y: 0, z: 0 });
+  const [right, bottom] = at({ x: state.aspect, y: 1, z: 0 });
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(left, top, state.aspect * scale, scale);
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(left, top, right - left, bottom - top);
+  ctx.setLineDash([]);
 
-  // Unsmoothed points, faint, to compare jitter and lag.
+  // Unsmoothed points, in blue, to compare jitter and lag.
   if (state.raw) {
-    ctx.fillStyle = 'rgba(120, 190, 255, 0.6)';
+    ctx.fillStyle = 'rgba(120, 190, 255, 0.8)';
     for (const p of state.raw.points) dot(ctx, at(p), 3);
   }
 
   if (state.smoothed) {
     const { points } = state.smoothed;
-    ctx.strokeStyle = '#f3b35a';
+    ctx.strokeStyle = '#ffd9a0';
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (const [a, b] of BONES) {
@@ -45,7 +51,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, width: number, height
       ctx.lineTo(...at(points[b]));
     }
     ctx.stroke();
-    ctx.fillStyle = '#fff2d6';
+    ctx.fillStyle = '#fff';
     ctx.font = '12px monospace';
     points.forEach((p, i) => {
       dot(ctx, at(p), 4);
@@ -54,9 +60,14 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, width: number, height
     });
   }
 
-  ctx.fillStyle = '#f3d9a8';
+  const x = state.layout.paper.x + 10;
+  const y = state.layout.paper.y + 10;
   ctx.font = '13px monospace';
-  state.lines.forEach((line, i) => ctx.fillText(line, 14, 22 + i * 18));
+  const width = Math.max(...state.lines.map((line) => ctx.measureText(line).width));
+  ctx.fillStyle = 'rgba(20, 10, 5, 0.78)';
+  ctx.fillRect(x, y, width + 16, state.lines.length * 18 + 10);
+  ctx.fillStyle = '#f3d9a8';
+  state.lines.forEach((line, i) => ctx.fillText(line, x + 8, y + 18 + i * 18));
 }
 
 function dot(ctx: CanvasRenderingContext2D, [x, y]: [number, number], radius: number): void {

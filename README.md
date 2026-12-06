@@ -22,9 +22,13 @@ Open http://localhost:5173 and allow the camera.
 | `1`–`5` | Choose the pose to record: rabbit, dog, snail, swan, relaxed |
 | `C` | Record that pose (3 s countdown, then 2 s) |
 
+The number keys and `C` work only while the debug view is showing.
+
 Recordings hold the 21 hand points only, never pictures. With `npm run dev` they are saved to `tests/fixtures/`.
 
 Add `?cpu` to the address if tracking fails on the GPU.
+
+With `npm run dev`, `?replay=dog` plays a recording instead of opening the camera (`?replay=dog:1` for the second one).
 
 ## Privacy
 
