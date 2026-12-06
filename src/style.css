@@ -65,6 +65,136 @@ body {
   cursor: default;
 }
 
+/* Small, quiet interface in the corners, inside the wooden frame. */
+#hud {
+  --inset: calc(clamp(10px, 3.4vmin, 40px) + 1.2vmin + 0.7rem);
+  position: fixed;
+  inset: var(--inset);
+  bottom: calc(var(--inset) + env(safe-area-inset-bottom));
+  pointer-events: none;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 4px rgba(30, 12, 0, 0.9);
+}
+
+#hud[hidden] {
+  display: none;
+}
+
+#hud p {
+  margin: 0;
+}
+
+#found {
+  position: absolute;
+  top: 0;
+  right: 0;
+  opacity: 0.75;
+}
+
+#hint {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: calc(100% - 14rem);
+  font-style: italic;
+}
+
+#actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+#actions button {
+  font: inherit;
+  font-size: 0.8rem;
+  color: inherit;
+  background: rgba(26, 14, 6, 0.55);
+  border: 1px solid rgba(243, 217, 168, 0.35);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  cursor: pointer;
+}
+
+#actions button:hover,
+#actions button:focus-visible {
+  border-color: currentColor;
+}
+
+#actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#actions button.recording::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: #ff5a36;
+}
+
+#card {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 11rem;
+  padding: 0.7rem 1.4rem 0.9rem;
+  border-radius: 0.4rem;
+  background: #f3dcae;
+  color: #3a2111;
+  text-shadow: none;
+  box-shadow: 0 0.6rem 2rem rgba(30, 12, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -0.6rem);
+  transition: opacity 0.5s, transform 0.5s, visibility 0.5s;
+}
+
+/* Waits for the puppet to finish forming before announcing it. */
+#card.shown {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0.4s;
+}
+
+#card span {
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+#card strong {
+  font-size: 1.5rem;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 36rem) {
+  #hint {
+    bottom: 2.6rem;
+    max-width: 100%;
+  }
+
+  #card {
+    top: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #card {
+    transform: translate(-50%, 0);
+  }
+}
+
 /* The camera feed must never be visible. It stays in the page (some browsers
    stop decoding detached video) but takes up no visible space. */
 .camera-feed {

@@ -1,6 +1,6 @@
 # Shadow Puppets: build plan
 
-Status: approved. Steps 1 to 4 built; step 4 waits for webcam testing (see the table in section 9).
+Status: approved. Steps 1 to 5 built; steps 4 and 5 wait for webcam testing (see the table in section 9). The 13 fps seen on the laptop is not yet explained.
 
 ## Findings that change the brief
 
@@ -40,7 +40,7 @@ Shadow Puppets/
       renderer.ts mask.ts candle.ts paper.ts
       shaders/
     ui/                   hints, counter, card, buttons, permission screen
-    export/snapshot.ts recorder.ts
+    export/save.ts clip.ts
     audio/crackle.ts
     debug/overlay.ts fixtures.ts
   tests/

@@ -31,6 +31,8 @@ export class Scene {
   pinned: { shape: ShapeId; progress: number } | null = null;
   private readonly presence = new Presence();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** While true the size is frozen; a video cannot change size midway. */
+  locked = false;
   private softness = 0.008;
   private sized = '';
   private wanted = { key: '', since: 0 };
@@ -81,7 +83,7 @@ export class Scene {
     const { innerWidth: width, innerHeight: height } = window;
     const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
     const key = `${width}x${height}@${ratio}:${aspect.toFixed(3)}`;
-    if (key === this.sized) return false;
+    if (key === this.sized || (this.locked && this.sized)) return false;
     if (key !== this.wanted.key) this.wanted = { key, since: now };
     // The first layout is immediate; later ones wait for the size to settle.
     if (this.sized && now - this.wanted.since < RESIZE_SETTLE_MS) return false;

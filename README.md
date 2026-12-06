@@ -14,6 +14,12 @@ Open http://localhost:5173 and allow the camera.
 - `npm test` runs the unit tests.
 - `npm run build` type-checks and builds into `dist/`.
 
+## Playing
+
+The hint at the bottom teaches the shapes you have not found yet. `snapshot` saves a PNG and `record` saves a clip of up to 8 seconds (MP4 where the browser can, otherwise WebM). Both show the screen only: no buttons, and never the camera.
+
+Found animals are remembered in your browser. Add `?reset` to the address to start over.
+
 ## Debug view
 
 | Key | Does |
@@ -23,6 +29,8 @@ Open http://localhost:5173 and allow the camera.
 | `C` | Record that pose (3 s countdown, then 2 s) |
 
 The number keys and `C` work only while the debug view is showing.
+
+The first lines give the screen, tracking and camera frame rates, the time one detection takes, how bright the picture is, which graphics chip the browser uses, and which part is the slow one.
 
 Recordings hold the 21 hand points only, never pictures. With `npm run dev` they are saved to `tests/fixtures/`.
 

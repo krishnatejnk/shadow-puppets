@@ -1,14 +1,21 @@
+import { CameraMeter, DARK_BELOW } from './camera/meter';
 import { describeCameraError, startCamera, stopCamera } from './camera/webcam';
+import { graphicsName, slowPart } from './debug/diagnose';
 import { drawOverlay } from './debug/overlay';
 import { POSE_LABELS } from './debug/poses';
 import { PoseRecorder } from './debug/recorder';
 import { Rate } from './debug/stats';
+import { clipFormat, recordClip, type Clip } from './export/clip';
+import { fileName, saveFile } from './export/save';
 import { Scene } from './render/scene';
 import { Recognizer, type Recognition } from './shapes/recognizer';
 import { SHAPES } from './shapes/registry';
 import { toHandFrame, type HandFrame, type RawHand } from './tracking/handFrame';
 import { createHandTracker } from './tracking/landmarker';
 import { HandSmoother } from './tracking/smoother';
+import { browserStore, Discoveries } from './ui/discoveries';
+import { hintFor } from './ui/hints';
+import { Hud } from './ui/hud';
 
 const stage = document.querySelector<HTMLCanvasElement>('#stage')!;
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')!;
@@ -25,7 +32,10 @@ interface HandSource {
   /** Returns undefined when there is nothing new since the last call. */
   poll(now: number): RawHand | null | undefined;
   describe(): string;
+  /** Present for the camera only. */
   video?: HTMLVideoElement;
+  meter?: CameraMeter;
+  detectMs(): number;
 }
 
 let source: HandSource | null = null;
@@ -40,6 +50,18 @@ const recognizer = new Recognizer();
 let recognition: Recognition = { shape: null, facing: 1 };
 const renderRate = new Rate();
 const detectRate = new Rate();
+let graphics = '';
+
+const hud = new Hud();
+const wantsReplay = import.meta.env.DEV && query.has('replay');
+// A replay in development must not mark animals as found.
+const discoveries = new Discoveries(wantsReplay ? null : browserStore());
+if (query.has('reset')) discoveries.reset();
+let handSeenAt = 0;
+let snapshotWanted = false;
+let clip: Clip | null = null;
+const format = clipFormat();
+if (!format) hud.recordButton.hidden = true;
 
 startButton.addEventListener('click', async () => {
   startButton.disabled = true;
@@ -49,19 +71,64 @@ startButton.addEventListener('click', async () => {
     video = await startCamera();
   } catch (error) {
     statusLine.textContent = describeCameraError(error);
+    startButton.textContent = 'try again';
     startButton.disabled = false;
     return;
   }
   try {
     statusLine.textContent = 'lighting the candle…';
     source = await cameraSource(video);
-    intro.hidden = true;
+    watchCamera(video);
+    showStage();
   } catch (error) {
     console.error(error);
     stopCamera(video);
     statusLine.textContent = 'Hand tracking could not start. Check your connection and try again.';
     startButton.disabled = false;
   }
+});
+
+function showStage(): void {
+  intro.hidden = true;
+  hud.visible = true;
+  hud.setFound(discoveries.label);
+  handSeenAt = performance.now();
+}
+
+/** If the camera is unplugged or access is withdrawn, go back to the start. */
+function watchCamera(video: HTMLVideoElement): void {
+  const stream = video.srcObject as MediaStream;
+  stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+    stopCamera(video);
+    source = null;
+    raw = smoothed = null;
+    recognition = { shape: null, facing: 1 };
+    clip?.stop();
+    hud.visible = false;
+    intro.hidden = false;
+    statusLine.textContent = 'The camera stopped.';
+    startButton.textContent = 'try again';
+    startButton.disabled = false;
+  });
+}
+
+hud.snapshotButton.addEventListener('click', () => (snapshotWanted = true));
+
+hud.recordButton.addEventListener('click', () => {
+  if (clip) return clip.stop();
+  if (!format) return;
+  const shape = recognition.shape;
+  try {
+    clip = recordClip(stage, format);
+  } catch (error) {
+    console.error(error);
+    hud.setHint('this browser could not record');
+    return;
+  }
+  clip.done
+    .then(({ blob, extension }) => saveFile(blob, fileName(recognition.shape ?? shape, extension)))
+    .catch((error) => console.error(error))
+    .finally(() => (clip = null));
 });
 
 async function cameraSource(video: HTMLVideoElement): Promise<HandSource> {
@@ -73,6 +140,8 @@ async function cameraSource(video: HTMLVideoElement): Promise<HandSource> {
   let detectMs = 0;
   return {
     video,
+    meter: new CameraMeter(video),
+    detectMs: () => detectMs,
     aspect: () => video.videoWidth / video.videoHeight || 4 / 3,
     poll(now) {
       // The screen refreshes faster than the camera; only detect on new frames.
@@ -91,6 +160,7 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === 'd') showDebug = !showDebug;
+  if (showDebug) graphics ||= graphicsName();
   if (!showDebug) return;
   if (key === 'c' && source?.video) recorder.start(performance.now());
   const label = POSE_LABELS[Number(key) - 1];
@@ -112,6 +182,13 @@ function start(scene: Scene): void {
         smoothed = raw ? smoother.next(raw, now) : null;
         recognition = recognizer.update(smoothed, now);
         failure = '';
+        if (smoothed) {
+          handSeenAt = now;
+          if (recognition.shape && discoveries.add(recognition.shape)) {
+            hud.celebrate(recognition.shape);
+            hud.setFound(discoveries.label);
+          }
+        }
       }
     } catch (error) {
       if (!failure) console.error(error);
@@ -120,10 +197,39 @@ function start(scene: Scene): void {
     if (source?.video) recorder.update(now, source.video);
     renderRate.tick(now);
 
+    scene.locked = clip !== null;
     scene.render(smoothed, recognition, aspect, now);
+    // The picture can only be read in the same frame it was drawn.
+    if (snapshotWanted) takeSnapshot();
+    updateHud(now);
     drawDebug(scene, aspect, now);
   };
   requestAnimationFrame(frame);
+}
+
+function takeSnapshot(): void {
+  snapshotWanted = false;
+  const shape = recognition.shape;
+  stage.toBlob((blob) => {
+    if (blob) void saveFile(blob, fileName(shape, 'png'));
+  }, 'image/png');
+}
+
+function updateHud(now: number): void {
+  hud.setRecording(clip ? now - clip.startedAt : null);
+  if (!source) return;
+  const handMissingMs = now - handSeenAt;
+  const light = handMissingMs > 1000 ? (source.meter?.brightness(now) ?? null) : null;
+  hud.setHint(
+    failure ||
+      hintFor({
+        found: discoveries.found,
+        shape: smoothed ? recognition.shape : null,
+        handMissingMs,
+        dark: light !== null && light < DARK_BELOW,
+        now,
+      }),
+  );
 }
 
 function drawDebug(scene: Scene, aspect: number, now: number): void {
@@ -138,14 +244,22 @@ function drawDebug(scene: Scene, aspect: number, now: number): void {
   overlayCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   if (!showDebug || !source) return;
 
+  const screenFps = renderRate.perSecond(now);
+  const trackingFps = detectRate.perSecond(now);
+  const { meter } = source;
+  const cameraFps = meter?.fps() ?? null;
+  const light = meter?.brightness(now) ?? null;
+
   drawOverlay(overlayCtx, {
     layout: scene.layout,
     aspect,
     raw,
     smoothed,
     lines: [
-      `screen ${renderRate.perSecond(now)} fps   tracking ${detectRate.perSecond(now)} fps`,
+      `screen ${screenFps} fps   tracking ${trackingFps} fps   camera ${cameraFps?.toFixed(0) ?? '?'} fps`,
       source.describe(),
+      `light ${light?.toFixed(0) ?? '?'}/100   graphics: ${graphics}`,
+      ...(meter ? [slowPart({ screenFps, trackingFps, cameraFps, detectMs: source.detectMs() })] : []),
       smoothed ? `hand: model says ${smoothed.handedness} (${smoothed.score.toFixed(2)})` : 'no hand',
       `shape: ${recognition.shape ?? 'hand'}   ${SHAPES.map((s) => `${s.id} ${recognizer.tracker.score(s.id).toFixed(2)}`).join('  ')}`,
       `D hide   1-5 pose: ${POSE_LABELS.map((l) => (l === recorder.label ? `[${l}]` : l)).join(' ')}`,
@@ -168,7 +282,7 @@ async function boot(): Promise<void> {
   start(scene);
 
   const wanted = query.get('replay');
-  if (import.meta.env.DEV && wanted) {
+  if (wantsReplay && wanted) {
     const replay = await (await import('./debug/replay')).loadReplay(wanted);
     if (!replay) {
       statusLine.textContent = `No recording matches "${wanted}".`;
@@ -184,8 +298,9 @@ async function boot(): Promise<void> {
         return next;
       },
       describe: () => replay.name,
+      detectMs: () => 0,
     };
-    intro.hidden = true;
+    showStage();
   }
 }
 

@@ -10,6 +10,18 @@
   <body>
     <canvas id="stage"></canvas>
     <canvas id="overlay"></canvas>
+    <div id="hud" hidden>
+      <p id="found"></p>
+      <p id="hint" aria-live="polite"></p>
+      <div id="card" role="status">
+        <span>you found the</span>
+        <strong></strong>
+      </div>
+      <div id="actions">
+        <button id="snapshot" type="button">snapshot</button>
+        <button id="record" type="button">record</button>
+      </div>
+    </div>
     <main id="intro">
       <div class="card">
         <h1>Shadow Puppets</h1>

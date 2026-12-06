@@ -60,8 +60,9 @@ export class ScreenRenderer {
     const { gl } = this;
     this.layout = layout;
     this.ratio = ratio;
-    this.canvas.width = Math.round(layout.width * ratio);
-    this.canvas.height = Math.round(layout.height * ratio);
+    // Even sizes: some video encoders refuse odd ones.
+    this.canvas.width = Math.round((layout.width * ratio) / 2) * 2;
+    this.canvas.height = Math.round((layout.height * ratio) / 2) * 2;
     // Painted below full resolution on big screens: it keeps start-up quick.
     const shrink = Math.min(1, PAPER_MAX_WIDTH / layout.paper.width);
     const width = Math.round(layout.paper.width * shrink);
